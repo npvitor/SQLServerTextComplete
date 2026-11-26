@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Testa, compila e empacota a extensão em .\artifacts.
 .EXAMPLE
@@ -31,7 +31,8 @@ $setupExe = Join-Path $root 'src\SqlTextComplete.Setup\bin\Release\net472\SqlTex
 $bin = Join-Path $root 'src\SqlTextComplete.Ssms\bin\Release\net472'
 if (Test-Path $artifacts) { Remove-Item $artifacts -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item (Join-Path $bin 'SqlTextComplete.dll'), (Join-Path $bin 'extension.vsixmanifest'), (Join-Path $bin 'SqlTextComplete.pkgdef') $stage
+Copy-Item (Join-Path $bin 'SqlTextComplete.dll'), (Join-Path $bin 'extension.vsixmanifest'), (Join-Path $bin 'SqlTextComplete.pkgdef'),
+          (Join-Path $bin 'icon.png'), (Join-Path $bin 'preview.png') $stage
 if (Test-Path (Join-Path $root 'LICENSE')) { Copy-Item (Join-Path $root 'LICENSE') $stage }
 # instalador de arquivo único (para enviar a outras pessoas) e uma cópia junto da extensão (item "Desinstalar..." do menu)
 Copy-Item $setupExe $artifacts
@@ -47,7 +48,7 @@ try {
     }
     $ct = $zip.CreateEntry('[Content_Types].xml')
     $w = New-Object System.IO.StreamWriter($ct.Open())
-    $w.Write('<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="vsixmanifest" ContentType="text/xml" /><Default Extension="dll" ContentType="application/octet-stream" /><Default Extension="xml" ContentType="text/xml" /><Default Extension="pkgdef" ContentType="text/plain" /><Default Extension="txt" ContentType="text/plain" /><Default Extension="" ContentType="text/plain" /></Types>')
+    $w.Write('<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="vsixmanifest" ContentType="text/xml" /><Default Extension="dll" ContentType="application/octet-stream" /><Default Extension="xml" ContentType="text/xml" /><Default Extension="pkgdef" ContentType="text/plain" /><Default Extension="png" ContentType="image/png" /><Default Extension="txt" ContentType="text/plain" /><Default Extension="" ContentType="text/plain" /></Types>')
     $w.Dispose()
 }
 finally { $zip.Dispose() }

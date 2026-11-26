@@ -13,6 +13,7 @@
     <RootNamespace>SqlTextComplete.Setup</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <Deterministic>true</Deterministic>
@@ -43,6 +44,8 @@
       <EmbeddedResource Include="$(PayloadDir)SqlTextComplete.dll" LogicalName="payload/SqlTextComplete.dll" WithCulture="false" Type="Non-Resx" />
       <EmbeddedResource Include="$(PayloadDir)extension.vsixmanifest" LogicalName="payload/extension.vsixmanifest" WithCulture="false" Type="Non-Resx" />
       <EmbeddedResource Include="$(PayloadDir)SqlTextComplete.pkgdef" LogicalName="payload/SqlTextComplete.pkgdef" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(PayloadDir)icon.png" LogicalName="payload/icon.png" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(PayloadDir)preview.png" LogicalName="payload/preview.png" WithCulture="false" Type="Non-Resx" />
       <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\LICENSE" Condition="Exists('$(MSBuildThisFileDirectory)..\..\LICENSE')" LogicalName="payload/LICENSE" WithCulture="false" Type="Non-Resx" />
     </ItemGroup>
   </Target>

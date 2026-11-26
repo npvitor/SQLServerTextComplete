@@ -70,6 +70,9 @@
   <ItemGroup>
     <None Include="extension.vsixmanifest" CopyToOutputDirectory="PreserveNewest" />
     <None Include="SqlTextComplete.pkgdef" CopyToOutputDirectory="PreserveNewest" />
+    <!-- ícone e imagem de visualização da extensão (gerados por tools\icon\Build-Icon.ps1), na raiz da pasta da extensão -->
+    <None Include="Resources\icon.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\preview.png" Link="preview.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Menu\SqlTextCompleteCommands.vsct" />
   </ItemGroup>
 

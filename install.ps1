@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Instala a extensão no SSMS 22 (todos os usuários). Execute como Administrador, com o SSMS fechado.
 .EXAMPLE
@@ -27,7 +27,7 @@ if (Get-Process -Name 'SSMS' -ErrorAction SilentlyContinue) {
 }
 
 # Copia SOMENTE os arquivos esperados (o script roda como Administrador: nada além disso vai para Program Files)
-$files = @('SqlTextComplete.dll', 'extension.vsixmanifest', 'SqlTextComplete.pkgdef', 'SqlTextCompleteSetup.exe', 'LICENSE') |
+$files = @('SqlTextComplete.dll', 'extension.vsixmanifest', 'SqlTextComplete.pkgdef', 'icon.png', 'preview.png', 'SqlTextCompleteSetup.exe', 'LICENSE') |
     ForEach-Object { Join-Path $Source $_ } | Where-Object { Test-Path $_ -PathType Leaf }
 if (-not ($files | Where-Object { $_ -like '*extension.vsixmanifest' })) {
     throw "extension.vsixmanifest não encontrado em '$Source'."

@@ -4,6 +4,8 @@
     <Identity Id="SqlTextComplete.7f3c2a51-9d4e-4b8a-a6c1-3e5f0d2b9c47" Version="0.1.0" Language="pt-BR" Publisher="SQL Text Complete contributors" />
     <DisplayName>SQL Text Complete</DisplayName>
     <Description xml:space="preserve">Completação de código T-SQL sensível ao contexto (tabelas, colunas, aliases, JOIN por chave estrangeira, procedures, parâmetros), snippets, expansão de SELECT *, maiúsculas automáticas de palavras-chave e formatação de SQL para o SSMS 22.</Description>
+    <Icon>icon.png</Icon>
+    <PreviewImage>preview.png</PreviewImage>
     <Tags>SSMS;SQL;T-SQL;IntelliSense;completion;formatter;snippets</Tags>
   </Metadata>
   <Installation AllUsers="true">

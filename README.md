@@ -1,8 +1,10 @@
+<p align="center"><img src="assets/icon.png" width="112" alt="SQL Text Complete"></p>
+
 # SQL Text Complete
 
-Extensão leve para o **SQL Server Management Studio 22** (SQL Server 2025 e anteriores) que completa o T‑SQL enquanto você digita, com snippets, expansão de `SELECT *`, maiúsculas automáticas de palavras‑chave e formatação.
+Extensão leve para o **SQL Server Management Studio 22** (SQL Server 2008 a 2025) que completa o T‑SQL enquanto você digita, com snippets, expansão de `SELECT *`, maiúsculas automáticas de palavras‑chave e formatação.
 
-Uma única DLL (~185 KB), sem dependências de terceiros, sem telemetria.
+Uma única DLL (~215 KB), sem dependências de terceiros, sem telemetria. O ícone é gerado por `tools/icon/Build-Icon.ps1`.
 
 ## Recursos
 

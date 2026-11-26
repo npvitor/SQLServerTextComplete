@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Remove a extensão do SSMS 22. Execute como Administrador, com o SSMS fechado.
   (Também dá para remover pelo SqlTextCompleteSetup.exe, por "Programas e Recursos" ou pelo menu
