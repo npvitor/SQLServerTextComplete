@@ -38,6 +38,36 @@ namespace SqlTextComplete.Core.Completion
         public static string Bracket(string name) => "[" + (name ?? "").Replace("]", "]]") + "]";
 
         /// <summary>
+        /// True quando o texto de uma sessão de completação já não é uma única palavra: o usuário digitou espaço,
+        /// operador ou outra palavra (ex.: a lista aberta em "SELECT" e o texto virou "SELECT * FROM ven").
+        /// Dentro de colchetes/aspas ainda abertos, espaços fazem parte do nome.
+        /// </summary>
+        public static bool IsWordBroken(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return false;
+            char open = text[0];
+            if (open == '[' || open == '"')
+            {
+                char close = open == '[' ? ']' : '"';
+                for (int i = 1; i < text.Length; i++)
+                {
+                    if (text[i] == '\r' || text[i] == '\n')
+                        return true;
+                    if (text[i] != close)
+                        continue;
+                    if (i + 1 < text.Length && text[i + 1] == close) { i++; continue; } // ]] ou "" escapado
+                    return i != text.Length - 1; // algo depois do fechamento
+                }
+                return false; // ainda digitando o nome delimitado
+            }
+            foreach (char ch in text)
+                if (!SqlTokenizer.IsIdentifierPart(ch))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
         /// Encontra o trecho da "palavra" sob o cursor: [início, fim). Inclui '[' inicial e ']' final de identificadores entre colchetes.
         /// </summary>
         public static void FindWordSpan(string text, int caret, out int start, out int end)

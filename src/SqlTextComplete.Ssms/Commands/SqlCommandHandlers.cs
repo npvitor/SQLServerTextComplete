@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel.Composition;
+using System.Threading;
 using Microsoft.VisualStudio.Commanding;
 using Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion;
+using Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion.Data;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Text.Editor.Commanding.Commands;
@@ -9,6 +11,7 @@ using Microsoft.VisualStudio.Utilities;
 using SqlTextComplete.Core.Completion;
 using SqlTextComplete.Core.Formatting;
 using SqlTextComplete.Core.Parsing;
+using SqlTextComplete.Ssms.Completion;
 using SqlTextComplete.Ssms.Connection;
 using SqlTextComplete.Ssms.Infrastructure;
 
@@ -44,21 +47,60 @@ namespace SqlTextComplete.Ssms.Commands
         public void ExecuteCommand(TypeCharCommandArgs args, Action next, CommandExecutionContext ctx)
         {
             next();
+            char c = args.TypedChar;
             try
             {
-                char c = args.TypedChar;
-                if (c != ' ' && c != '(' && c != ',' && c != ';' && c != ')' && c != '\t')
-                    return;
-                if (!Active(args.TextView, out var s) || !s.UppercaseKeywordsWhileTyping)
-                    return;
-                var caret = args.TextView.Caret.Position.BufferPosition;
-                if (caret.Snapshot.TextBuffer != args.SubjectBuffer) return;
-                FixCase(args.SubjectBuffer, caret.Position - 1, s, c == '(');
+                if ((c == ' ' || c == '(' || c == ',' || c == ';' || c == ')' || c == '\t') &&
+                    Active(args.TextView, out var s) && s.UppercaseKeywordsWhileTyping)
+                {
+                    var caret = args.TextView.Caret.Position.BufferPosition;
+                    if (caret.Snapshot.TextBuffer == args.SubjectBuffer)
+                        FixCase(args.SubjectBuffer, caret.Position - 1, s, c == '(');
+                }
             }
             catch (Exception ex)
             {
                 Log.Error("TypeChar", ex);
             }
+
+            try
+            {
+                RestartStaleSession(args.TextView, args.SubjectBuffer, c);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Reabrir completação", ex);
+            }
+        }
+
+        /// <summary>
+        /// A lista aberta numa palavra ("SELECT") não pode sobreviver ao fim dela: ao digitar espaço/operador,
+        /// fecha a sessão e, se o novo ponto pede lista (ex.: "FROM ", "alias."), abre outra no contexto certo.
+        /// </summary>
+        private void RestartStaleSession(ITextView view, ITextBuffer buffer, char c)
+        {
+            if (Broker == null || SqlTokenizer.IsIdentifierPart(c))
+                return; // letras/dígitos nunca encerram a palavra
+            var session = Broker.GetSession(view);
+            if (session == null || session.IsDismissed || !session.Properties.ContainsProperty(SqlCompletionSource.OwnSessionKey))
+                return;
+            if (!Active(view, out _))
+                return;
+            var caret = view.Caret.Position.BufferPosition;
+            if (caret.Snapshot.TextBuffer != buffer)
+                return;
+            if (!IdentifierHelper.IsWordBroken(session.ApplicableToSpan.GetText(caret.Snapshot)))
+                return;
+
+            session.Dismiss();
+
+            if (c != ' ' && c != '.' && c != '[')
+                return;
+            if (!CompletionEngine.ShouldTrigger(caret.Snapshot.GetText(0, caret.Position), caret.Position, c))
+                return;
+            var trigger = new CompletionTrigger(CompletionTriggerReason.Insertion, caret.Snapshot, c);
+            var next = Broker.TriggerCompletion(view, trigger, caret, CancellationToken.None);
+            next?.OpenOrUpdate(trigger, caret, CancellationToken.None);
         }
 
         public void ExecuteCommand(ReturnKeyCommandArgs args, Action next, CommandExecutionContext ctx)

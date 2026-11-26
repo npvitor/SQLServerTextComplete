@@ -242,5 +242,32 @@ namespace SqlTextComplete.Core.Tests
             Assert.Contains("Sku", cols);
             Assert.DoesNotContain("LocalCol", cols);
         }
+
+        [Theory]
+        [InlineData("SELECT", false)]
+        [InlineData("ven", false)]
+        [InlineData("@id", false)]
+        [InlineData("#tmp", false)]
+        [InlineData("[Order Det", false)]
+        [InlineData("[Order Details]", false)]
+        [InlineData("[a]]b", false)]
+        [InlineData("FROM ", true)]
+        [InlineData("SELECT * FROM venda", true)]
+        [InlineData("a=", true)]
+        [InlineData("[Order Details] x", true)]
+        [InlineData("[abc\n", true)]
+        public void Sessao_EncerraQuandoAPalavraTermina(string spanText, bool broken)
+        {
+            Assert.Equal(broken, IdentifierHelper.IsWordBroken(spanText));
+        }
+
+        [Fact]
+        public void EspacoAposFrom_AbreListaDeTabelas()
+        {
+            Assert.True(CompletionEngine.ShouldTrigger("SELECT * FROM ", 14, ' '));
+            var r = Complete("SELECT * FROM |");
+            Assert.Contains(r.Items, i => i.Kind == SqlCompletionKind.Table);
+            Assert.DoesNotContain(r.Items, i => i.Kind == SqlCompletionKind.Keyword && i.DisplayText == "DELETE FROM");
+        }
     }
 }

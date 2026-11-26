@@ -43,6 +43,10 @@ namespace SqlTextComplete.Ssms.Completion
             AsyncCompletionSessionDataSnapshot data, CancellationToken token)
         {
             string typed = session.ApplicableToSpan.GetText(data.Snapshot);
+            // a palavra terminou (espaço, operador, outra palavra): null encerra a sessão; o handler de digitação
+            // reabre a lista no contexto novo (ex.: tabelas depois de "FROM ")
+            if (IdentifierHelper.IsWordBroken(typed))
+                return Task.FromResult<FilteredCompletionModel>(null);
             string pattern = Matcher.NormalizePattern(typed);
             bool suggestion = session.Properties.TryGetProperty(SqlCompletionSource.SuggestionModeKey, out bool s) && s;
 
