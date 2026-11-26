@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Linq;
+using SqlTextComplete.Core.Completion;
+using SqlTextComplete.Core.Formatting;
+using SqlTextComplete.Core.Metadata;
+using SqlTextComplete.Core.Parsing;
+using Xunit;
+
+namespace SqlTextComplete.Core.Tests
+{
+    /// <summary>Regressões dos achados da revisão de código.</summary>
+    public class ReviewRegressionTests
+    {
+        private static CompletionResult Complete(string textWithCaret, IMetadataProvider md = null)
+        {
+            int caret = textWithCaret.IndexOf('|');
+            var text = textWithCaret.Remove(caret, 1);
+            return new CompletionEngine().GetCompletions(text, caret, md ?? TestData.Provider());
+        }
+
+        // #1 OPTION (USE HINT/PLAN) não troca o banco
+        [Theory]
+        [InlineData("USE Loja;\nSELECT * FROM t OPTION (USE HINT('FORCE_LEGACY_CARDINALITY_ESTIMATION'));\nSELECT * FROM ")]
+        [InlineData("USE Loja\nSELECT * FROM t OPTION (RECOMPILE, USE PLAN N'<xml/>')\nSELECT * FROM ")]
+        public void UseHintOrPlan_DoesNotChangeDatabase(string text)
+        {
+            Assert.Equal("Loja", ScriptAnalyzer.FindUseDatabase(text, text.Length));
+        }
+
+        // #2 colunas repetidas numa fonte do JOIN não derrubam a completação
+        [Fact]
+        public void JoinOn_WithDuplicateColumnNames_DoesNotThrow()
+        {
+            var r = Complete("SELECT * FROM (SELECT o.OrderId, i.OrderId FROM Orders o JOIN sales.OrderItems i ON i.OrderId = o.OrderId) x JOIN Orders o2 ON |");
+            Assert.NotEmpty(r.Items);
+            Assert.Contains(r.Items, i => i.Kind == SqlCompletionKind.JoinCondition && i.InsertText == "o2.OrderId = x.OrderId");
+        }
+
+        // #3 o formatador não troca a caixa de identificadores do usuário
+        [Fact]
+        public void Formatter_KeepsIdentifierCase()
+        {
+            var sql = "select p.Type, p.Owner, Level, Path from dbo.Produto p where p.First = 1";
+            var r = new SqlFormatter().Format(sql);
+            Assert.Contains("p.Type", r);
+            Assert.Contains("p.Owner", r);
+            Assert.Contains("Level", r);
+            Assert.Contains("Path", r);
+            Assert.Contains("p.First", r);
+            Assert.StartsWith("SELECT", r);
+            Assert.True(SqlFormatter.IsEquivalent(sql, r));
+        }
+
+        [Fact]
+        public void IsEquivalent_RejectsIdentifierCaseChange()
+        {
+            Assert.False(SqlFormatter.IsEquivalent("SELECT p.Type FROM t p", "SELECT p.TYPE FROM t p"));
+            Assert.False(SqlFormatter.IsEquivalent("SELECT Nome FROM t", "SELECT NOME FROM t"));
+            Assert.True(SqlFormatter.IsEquivalent("select count(*) from t", "SELECT COUNT(*) FROM t"));
+        }
+
+        // #4 linhas GO dentro de comentário de bloco não são separadores
+        [Fact]
+        public void GoInsideBlockComment_IsNotABatchSeparator()
+        {
+            var text = "/*\nSELECT 1\nGO\nselect x from \n*/";
+            int caret = text.IndexOf("from ") + 5;
+            Assert.False(CompletionEngine.ShouldTrigger(text, caret, ' '));
+            Assert.Null(EditorFeatures.TryFixKeywordCase(text.Substring(0, caret - 1), caret - 1, KeywordCase.Upper, false));
+            ScriptAnalyzer.GetBatchBounds(text, caret, out int s, out int e);
+            Assert.Equal(0, s);
+            Assert.Equal(text.Length, e);
+            Assert.Equal(0, ScriptAnalyzer.FindBatchStart(text, caret));
+        }
+
+        [Fact]
+        public void GoInsideString_IsNotABatchSeparator()
+        {
+            var text = "SELECT 'linha\nGO\nfim' AS x\nSELECT * FROM ";
+            ScriptAnalyzer.GetBatchBounds(text, text.Length, out int s, out _);
+            Assert.Equal(0, s);
+        }
+
+        // #5 nomes entre colchetes não ganham maiúsculas
+        [Theory]
+        [InlineData("SELECT * FROM [Sales Order")]
+        [InlineData("SELECT * FROM [Order Details] o JOIN [Sales Order")]
+        public void BracketedName_KeepsCase(string text)
+        {
+            Assert.Null(EditorFeatures.TryFixKeywordCase(text, text.Length, KeywordCase.Upper, false));
+        }
+
+        [Fact]
+        public void KeywordAfterClosedBracket_StillUppercased()
+        {
+            var text = "SELECT * FROM [Order Details] where";
+            Assert.Equal("WHERE", EditorFeatures.TryFixKeywordCase(text, text.Length, KeywordCase.Upper, false)?.Text);
+        }
+
+        // #8 UPDATE TOP ( sem fechar não puxa tabelas de fora da instrução
+        [Fact]
+        public void UnclosedUpdateTop_DoesNotScanFromBatchStart()
+        {
+            var text = "SELECT a FROM Customers c\nUPDATE TOP (";
+            var a = ScriptAnalyzer.Analyze(text, text.Length);
+            var update = a.Statements.Last();
+            Assert.Equal("UPDATE", update.FirstKeyword);
+            Assert.DoesNotContain(update.Tables, t => t.ObjectName == "Customers");
+        }
+
+        // #10 sinônimo para outro banco resolve no banco certo
+        [Fact]
+        public void Synonym_ToOtherDatabase_UsesThatDatabase()
+        {
+            var local = new DatabaseMetadata("Loja");
+            local.Schemas.Add("dbo");
+            local.AddObject(new DbObject(1, "dbo", "Products", DbObjectType.Table)
+            {
+                Columns = new List<ColumnInfo> { new ColumnInfo("LocalCol", "int", false, 1) }
+            });
+            local.AddObject(new DbObject(2, "dbo", "Prod", DbObjectType.Synonym) { BaseObjectName = "[Estoque].[dbo].[Products]" });
+
+            var remote = new DatabaseMetadata("Estoque");
+            remote.Schemas.Add("dbo");
+            remote.AddObject(new DbObject(10, "dbo", "Products", DbObjectType.Table)
+            {
+                Columns = new List<ColumnInfo> { new ColumnInfo("Sku", "varchar(20)", false, 1) }
+            });
+
+            var r = Complete("SELECT p.| FROM dbo.Prod p", new InMemoryMetadataProvider(local, remote));
+            var cols = r.Items.Where(i => i.Kind == SqlCompletionKind.Column && i.FilterText != "*").Select(i => i.DisplayText).ToList();
+            Assert.Contains("Sku", cols);
+            Assert.DoesNotContain("LocalCol", cols);
+        }
+    }
+}

@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Extensão MEF para o editor T-SQL do SSMS 22 (shell Visual Studio 18, x64).
+    As DLLs do Visual Studio/SSMS são referenciadas da instalação local do SSMS e NÃO são copiadas
+    (Private=false): nada da Microsoft é redistribuído. Para outro caminho de instalação:
+      dotnet build -p:SsmsIdeDir="D:\SSMS\Release\Common7\IDE"
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>SqlTextComplete</AssemblyName>
+    <RootNamespace>SqlTextComplete.Ssms</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Version>0.1.0</Version>
+    <Product>SQL Text Complete</Product>
+    <Description>Completação de código, snippets e formatação de T-SQL para o SSMS.</Description>
+    <SsmsIdeDir Condition="'$(SsmsIdeDir)' == ''">$(ProgramW6432)\Microsoft SQL Server Management Studio 22\Release\Common7\IDE</SsmsIdeDir>
+    <SsmsIdeDir Condition="!Exists('$(SsmsIdeDir)')">C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE</SsmsIdeDir>
+    <SsmsEditorDir>$(SsmsIdeDir)\CommonExtensions\Microsoft\Editor</SsmsEditorDir>
+    <SsmsPublicDir>$(SsmsIdeDir)\PublicAssemblies</SsmsPublicDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- O núcleo é compilado dentro da mesma DLL: uma única DLL, sem dependências extras para carregar. -->
+  <ItemGroup>
+    <Compile Include="..\SqlTextComplete.Core\**\*.cs" Exclude="..\SqlTextComplete.Core\obj\**;..\SqlTextComplete.Core\bin\**" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.VisualStudio.Text.Data"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Text.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Text.Logic"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Text.Logic.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Text.UI"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Text.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Text.UI.Wpf"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Text.UI.Wpf.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.CoreUtility"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.CoreUtility.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Language"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Language.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Editor"><HintPath>$(SsmsEditorDir)\Microsoft.VisualStudio.Editor.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.ImageCatalog"><HintPath>$(SsmsIdeDir)\Microsoft.VisualStudio.ImageCatalog.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.Interop"><HintPath>$(SsmsPublicDir)\Microsoft.VisualStudio.Interop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.OLE.Interop"><HintPath>$(SsmsPublicDir)\Microsoft.VisualStudio.OLE.Interop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.VisualStudio.TextManager.Interop"><HintPath>$(SsmsPublicDir)\Microsoft.VisualStudio.TextManager.Interop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Memory"><HintPath>$(SsmsIdeDir)\CommonExtensions\Microsoft\NuGet\System.Memory.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Collections.Immutable"><HintPath>$(SsmsPublicDir)\System.Collections.Immutable.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="extension.vsixmanifest" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CheckSsms" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(SsmsEditorDir)\Microsoft.VisualStudio.Text.Data.dll')"
+           Text="SSMS 22 não encontrado em '$(SsmsIdeDir)'. Informe o caminho: dotnet build -p:SsmsIdeDir=&quot;...\Common7\IDE&quot;" />
+  </Target>
+
+</Project>

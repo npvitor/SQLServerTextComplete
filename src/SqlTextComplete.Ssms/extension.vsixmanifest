@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Id="SqlTextComplete.7f3c2a51-9d4e-4b8a-a6c1-3e5f0d2b9c47" Version="0.1.0" Language="pt-BR" Publisher="SQL Text Complete contributors" />
+    <DisplayName>SQL Text Complete</DisplayName>
+    <Description xml:space="preserve">Completação de código T-SQL sensível ao contexto (tabelas, colunas, aliases, JOIN por chave estrangeira, procedures, parâmetros), snippets, expansão de SELECT *, maiúsculas automáticas de palavras-chave e formatação de SQL para o SSMS 22.</Description>
+    <Tags>SSMS;SQL;T-SQL;IntelliSense;completion;formatter;snippets</Tags>
+  </Metadata>
+  <Installation AllUsers="true">
+    <!-- SSMS 22 = shell VS 18 (x64). O SSMS se identifica como Microsoft.VisualStudio.Ssms com a versão do próprio SSMS. -->
+    <InstallationTarget Id="Microsoft.VisualStudio.Ssms" Version="[22.0,)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName=".NET Framework" Version="[4.7.2,)" />
+  </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[18.0,)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.MefComponent" Path="SqlTextComplete.dll" />
+  </Assets>
+</PackageManifest>
