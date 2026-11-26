@@ -59,6 +59,116 @@ namespace SqlTextComplete.Core.Tests
             Assert.True(SqlFormatter.IsEquivalent("select count(*) from t", "SELECT COUNT(*) FROM t"));
         }
 
+        // Encontrado no SQL 2008 real: ")" logo depois de um comentário de linha caía dentro do comentário
+        [Theory]
+        [InlineData("INSERT INTO t (a, b)\nVALUES (0, --Terminal\n        0 --IdRef\n)")]
+        [InlineData("SELECT a FROM t WHERE (x = 1 --OR y = 2\n)")]
+        [InlineData("SELECT COUNT(* -- tudo\n) FROM t")]
+        public void LineCommentBeforeCloseParen_StaysEquivalent(string sql)
+        {
+            var f = new SqlFormatter().Format(sql);
+            Assert.True(SqlFormatter.IsEquivalent(sql, f), f);
+        }
+
+        // Compatibilidade por versão: SQL 2008 (compat 100) não recebe sugestões de versões novas
+        private static InMemoryMetadataProvider Versioned(int? server, int? compat)
+        {
+            var p = TestData.Provider();
+            var db = p.GetDatabase(null);
+            db.ServerMajorVersion = server;
+            db.CompatibilityLevel = compat;
+            return p;
+        }
+
+        [Fact]
+        public void Sql2008_HidesNewerFunctionsAndUsesCompatibleSnippets()
+        {
+            var md = Versioned(10, 100);
+            var fns = Complete("SELECT |", md).Items.Where(i => i.Kind == SqlCompletionKind.Function).Select(i => i.DisplayText).ToList();
+            Assert.Contains("ROW_NUMBER", fns);
+            Assert.Contains("SYSDATETIME", fns);
+            Assert.DoesNotContain("IIF", fns);
+            Assert.DoesNotContain("STRING_AGG", fns);
+            Assert.DoesNotContain("REGEXP_LIKE", fns);
+
+            var tran = Complete("tran|", md).Items.Single(i => i.Kind == SqlCompletionKind.Snippet && i.DisplayText == "tran");
+            Assert.DoesNotContain("THROW", tran.InsertText);
+            Assert.Contains("RAISERROR", tran.InsertText);
+            var crp = Complete("crp|", md).Items.Single(i => i.Kind == SqlCompletionKind.Snippet && i.DisplayText == "crp");
+            Assert.StartsWith("CREATE PROCEDURE", crp.InsertText);
+
+            var drop = Complete("dr|", md).Items.Single(i => i.DisplayText == "DROP TABLE IF EXISTS");
+            Assert.Equal(SqlCompletionKind.Snippet, drop.Kind);
+            Assert.StartsWith("IF OBJECT_ID(", drop.InsertText);
+        }
+
+        [Theory]
+        [InlineData("SELECT II|", "IIF", "CASE WHEN ")]
+        [InlineData("SELECT CONCA|", "CONCAT", "ISNULL(CAST(")]
+        [InlineData("SELECT TRI|", "TRIM", "LTRIM(RTRIM(")]
+        [InlineData("SELECT STRING_AG|", "STRING_AGG", "FOR XML PATH('')")]
+        [InlineData("SELECT EOMONT|", "EOMONTH", "DATEADD(DAY, -1,")]
+        [InlineData("SELECT GREATES|", "GREATEST", "SELECT MAX(v) FROM (VALUES")]
+        [InlineData("THRO|", "THROW", "RAISERROR(")]
+        [InlineData("dro|", "DROP TABLE IF EXISTS", "IF OBJECT_ID(N'")]
+        public void Sql2008_OffersCompatibleEquivalent(string text, string name, string expectedStart)
+        {
+            var items = Complete(text, Versioned(10, 100)).Items;
+            var eq = items.Single(i => i.DisplayText == name);
+            Assert.Equal(SqlCompletionKind.Snippet, eq.Kind);
+            Assert.Contains(expectedStart, eq.InsertText);
+            Assert.Contains("2008", eq.Suffix);
+            // nenhum item insere a função moderna "crua"
+            Assert.DoesNotContain(items, i => i.Kind != SqlCompletionKind.Snippet && i.DisplayText == name);
+        }
+
+        // Variantes antigas de tran/btc também valem no SQL 2005 (DECLARE com valor inicial só existe a partir do 2008)
+        [Theory]
+        [InlineData(9)]
+        [InlineData(10)]
+        public void LegacySnippets_AvoidDeclareInitializer(int version)
+        {
+            foreach (var shortcut in new[] { "tran", "btc" })
+            {
+                var s = Complete(shortcut + "|", Versioned(version, version * 10)).Items
+                    .Single(i => i.Kind == SqlCompletionKind.Snippet && i.DisplayText == shortcut);
+                Assert.DoesNotContain("= ERROR_MESSAGE()", s.InsertText.Replace("SET @msg = ERROR_MESSAGE()", ""));
+                Assert.Contains("SET @msg = ERROR_MESSAGE()", s.InsertText);
+            }
+        }
+
+        [Fact]
+        public void ModernServer_InsertsRealFunction()
+        {
+            var iif = Complete("SELECT II|", Versioned(16, 160)).Items.Single(i => i.DisplayText == "IIF");
+            Assert.Equal(SqlCompletionKind.Function, iif.Kind);
+        }
+
+        [Fact]
+        public void NoEquivalent_StaysHiddenOn2008()
+        {
+            var items = Complete("SELECT JSON_V|", Versioned(10, 100)).Items;
+            Assert.DoesNotContain(items, i => i.DisplayText == "JSON_VALUE");
+        }
+
+        [Fact]
+        public void CompatibilityLevel_LimitsNewServer()
+        {
+            // SQL 2025 com banco em compatibilidade 100: vale o menor
+            var fns = Complete("SELECT |", Versioned(17, 100)).Items.Where(i => i.Kind == SqlCompletionKind.Function).Select(i => i.DisplayText).ToList();
+            Assert.DoesNotContain("STRING_SPLIT", fns);
+            var modern = Complete("SELECT |", Versioned(17, 170)).Items.Select(i => i.DisplayText).ToList();
+            Assert.Contains("STRING_SPLIT", modern);
+            Assert.Contains("REGEXP_LIKE", modern);
+        }
+
+        [Fact]
+        public void UnknownVersion_SuggestsEverythingModern()
+        {
+            var crp = Complete("crp|").Items.Single(i => i.Kind == SqlCompletionKind.Snippet && i.DisplayText == "crp");
+            Assert.StartsWith("CREATE OR ALTER", crp.InsertText);
+        }
+
         // #4 linhas GO dentro de comentário de bloco não são separadores
         [Fact]
         public void GoInsideBlockComment_IsNotABatchSeparator()

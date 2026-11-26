@@ -180,6 +180,27 @@ namespace SqlTextComplete.Core.Metadata
         public List<UserTypeInfo> UserTypes { get; } = new List<UserTypeInfo>();
         public DateTime LoadedAtUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>Versão principal do servidor (10 = 2008/2008 R2, 11 = 2012 ... 17 = 2025); null = desconhecida.</summary>
+        public int? ServerMajorVersion { get; set; }
+
+        /// <summary>Nível de compatibilidade do banco (100, 110 ... 170); null = desconhecido.</summary>
+        public int? CompatibilityLevel { get; set; }
+
+        /// <summary>
+        /// Versão de T-SQL efetivamente disponível: o menor entre o servidor e o nível de compatibilidade do banco
+        /// (ex.: banco com compatibilidade 100 num SQL 2019 não aceita STRING_SPLIT).
+        /// </summary>
+        public int? EffectiveVersion
+        {
+            get
+            {
+                int? compat = CompatibilityLevel / 10;
+                if (ServerMajorVersion == null) return compat;
+                if (compat == null) return ServerMajorVersion;
+                return Math.Min(ServerMajorVersion.Value, compat.Value);
+            }
+        }
+
         public void AddObject(DbObject obj)
         {
             _objects.Add(obj);

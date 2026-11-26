@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Ferramenta de validação (não faz parte da extensão): executa o carregador de metadados REAL da extensão contra
+    um SQL Server, exercita o motor de completação e o formatador com os objetos do banco. Somente leitura.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\SqlTextComplete.Core\**\*.cs" Exclude="..\..\src\SqlTextComplete.Core\obj\**;..\..\src\SqlTextComplete.Core\bin\**" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\SqlTextComplete.Ssms\Connection\MetadataLoader.cs" Link="Ssms\MetadataLoader.cs" />
+    <Compile Include="..\..\src\SqlTextComplete.Ssms\Connection\ConnectionDescriptor.cs" Link="Ssms\ConnectionDescriptor.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+</Project>

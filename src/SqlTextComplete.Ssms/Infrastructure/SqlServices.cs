@@ -21,19 +21,31 @@ namespace SqlTextComplete.Ssms.Infrastructure
         private readonly ITextDocumentFactoryService _documents;
 
         [ImportingConstructor]
-        public SqlServices(IVsEditorAdaptersFactoryService adapters, ITextDocumentFactoryService documents)
+        public SqlServices(IVsEditorAdaptersFactoryService adapters, ITextDocumentFactoryService documents,
+            [Import(AllowDefault = true)] Microsoft.VisualStudio.Utilities.UnifiedSettings.ISettingsManager unifiedSettings)
         {
             _adapters = adapters;
             _documents = documents;
+            _unifiedSettings = unifiedSettings;
             Settings = new SettingsProvider();
             Metadata = new MetadataService();
             Connections = new ConnectionTracker();
+            Current = this;
             if (!_loggedStart)
             {
                 _loggedStart = true;
                 Log.Info("SQL Text Complete carregado. Configurações: " + SettingsProvider.FilePath);
             }
         }
+
+        private readonly Microsoft.VisualStudio.Utilities.UnifiedSettings.ISettingsManager _unifiedSettings;
+
+        /// <summary>API de configurações do SSMS (para o IntelliSense nativo); pode ser null.</summary>
+        public Microsoft.VisualStudio.Utilities.UnifiedSettings.ISettingsManager UnifiedSettings =>
+            NativeIntelliSense.Resolve(_unifiedSettings);
+
+        /// <summary>Instância criada pelo MEF (null até o primeiro editor SQL ser aberto). Usada pelo menu.</summary>
+        public static SqlServices Current { get; private set; }
 
         public SettingsProvider Settings { get; }
         public MetadataService Metadata { get; }

@@ -68,6 +68,7 @@ namespace SqlTextComplete.Core.Formatting
             _noSpaceNext = false;
             _blockIndent = baseIndent;
             _caseDepth = 0;
+            _lineCommentAt = -1;
             _frames = new List<Frame> { new Frame { Base = baseIndent } };
 
             var toks = SqlTokenizer.Tokenize(text);
@@ -149,7 +150,13 @@ namespace SqlTextComplete.Core.Formatting
             }
             _lineStart = true;
             _lineIndent = Math.Max(0, level);
+            _lineCommentAt = -1;
         }
+
+        private int _lineCommentAt = -1;
+
+        /// <summary>A linha atual do resultado termina num comentário de linha?</summary>
+        private bool EndsWithLineComment() => _lineCommentAt >= 0 && _lineCommentAt < _sb.Length && _sb.ToString(_lineCommentAt, 2) == "--";
 
         private bool EndsWithBlankLine()
         {
@@ -201,6 +208,8 @@ namespace SqlTextComplete.Core.Formatting
                     _forceNewLine = false;
                 }
                 Write(t.Text, space: !_lineStart);
+                if (t.Text.StartsWith("--", StringComparison.Ordinal))
+                    _lineCommentAt = _sb.Length - t.Text.Length;
                 int nextStart = i + 1 < toks.Count ? toks[i + 1].Start : text.Length;
                 if (t.Text.StartsWith("--", StringComparison.Ordinal) || NewLinesBetween(text, t.End, nextStart) > 0)
                     _forceNewLine = true;
@@ -237,6 +246,12 @@ namespace SqlTextComplete.Core.Formatting
                         NewLine(closing.Base - 1, false);
                         _forceNewLine = false;
                     }
+                }
+                if (_forceNewLine)
+                {
+                    // ex.: "0 -- comentário" seguido de ")": o ")" não pode cair dentro do comentário
+                    NewLine(CurrentBase(Top, continuation: false), false);
+                    _forceNewLine = false;
                 }
                 WriteWithSpacing(toks, i, outText, prev);
                 return;
@@ -562,6 +577,10 @@ namespace SqlTextComplete.Core.Formatting
 
         private void Write(string s, bool space)
         {
+            // rede de segurança: nada pode ser escrito na mesma linha depois de um comentário "--"
+            if (!_lineStart && EndsWithLineComment())
+                NewLine(_lineIndent, false);
+
             if (_lineStart)
             {
                 _sb.Append(Indent(_lineIndent));

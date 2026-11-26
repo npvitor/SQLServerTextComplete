@@ -94,7 +94,7 @@ namespace SqlTextComplete.Ssms.Commands
                         var md = conn == null
                             ? (Core.Metadata.IMetadataProvider)Core.Metadata.EmptyMetadataProvider.Instance
                             // waitMs = 0: na thread de UI nunca espera o banco; usa só o que já está em cache
-                            : new RequestMetadataProvider(Services.Metadata, conn, ScriptAnalyzer.FindUseDatabase(text, caret.Position) ?? conn.Database, 0);
+                            : new RequestMetadataProvider(Services.Metadata, conn, ScriptAnalyzer.FindUseDatabase(text, caret.Position), 0);
                         var edit = EditorFeatures.TryExpandStar(text, caret.Position, md);
                         if (edit != null)
                         {

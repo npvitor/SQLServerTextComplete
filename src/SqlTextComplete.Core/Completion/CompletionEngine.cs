@@ -19,6 +19,9 @@ namespace SqlTextComplete.Core.Completion
 
         private readonly CompletionOptions _options;
 
+        // Versão de T-SQL do banco atual (null = desconhecida). Definida a cada GetCompletions: uma instância por pedido.
+        private int? _version;
+
         public CompletionEngine(CompletionOptions options = null)
         {
             _options = options ?? new CompletionOptions();
@@ -700,9 +703,13 @@ namespace SqlTextComplete.Core.Completion
             text = text ?? string.Empty;
             md = md ?? EmptyMetadataProvider.Instance;
             caret = Math.Max(0, Math.Min(caret, text.Length));
+            _version = null;
 
             if (SqlTokenizer.IsInsideCommentOrString(text, caret))
                 return CompletionResult.Empty;
+
+            // só sugere o que existe na versão do servidor / nível de compatibilidade do banco
+            _version = md.GetDatabase(null)?.EffectiveVersion;
 
             IdentifierHelper.FindWordSpan(text, caret, out int ws, out int we);
             string prefix = text.Substring(ws, caret - ws);
@@ -830,6 +837,7 @@ namespace SqlTextComplete.Core.Completion
                 case CompletionContextKind.DataType:
                     foreach (var t in SqlKeywords.DataTypes)
                     {
+                        if (!SqlKeywords.IsAvailable(t, _version)) continue;
                         var shown = IdentifierHelper.ApplyKeywordCase(t, _options.KeywordCase, prefix);
                         items.Add(new SqlCompletionItem(shown, shown, SqlCompletionKind.DataType, PDataType) { Description = "tipo de dados" });
                     }
@@ -858,8 +866,42 @@ namespace SqlTextComplete.Core.Completion
         {
             foreach (var k in keywords)
             {
+                if (!SqlKeywords.IsAvailable(k, _version)) { AddCompatEquivalent(items, k, prefix, priority); continue; }
                 var shown = IdentifierHelper.ApplyKeywordCase(k, _options.KeywordCase, prefix);
                 items.Add(new SqlCompletionItem(shown, shown, SqlCompletionKind.Keyword, priority) { Description = "palavra-chave" });
+            }
+        }
+
+        /// <summary>
+        /// Função/comando que não existe na versão do banco: oferece o equivalente compatível (ex.: IIF -> CASE WHEN no
+        /// SQL 2008). Sem equivalente possível, nada é sugerido.
+        /// </summary>
+        private void AddCompatEquivalent(List<SqlCompletionItem> items, string name, string prefix, int priority)
+        {
+            var eq = CompatibilityCatalog.Find(name);
+            if (eq == null)
+                return;
+            var shown = IdentifierHelper.ApplyKeywordCase(name, _options.KeywordCase, prefix);
+            items.Add(new SqlCompletionItem(shown, eq.Text, SqlCompletionKind.Snippet, priority)
+            {
+                Suffix = "equivalente SQL " + VersionName(_version),
+                Description = eq.Note + "\n\nSerá inserido:\n" + eq.Text.Replace(SnippetCatalog.CaretMarker, ""),
+            });
+        }
+
+        private static string VersionName(int? v)
+        {
+            switch (v)
+            {
+                case 9: return "2005";
+                case 10: return "2008";
+                case 11: return "2012";
+                case 12: return "2014";
+                case 13: return "2016";
+                case 14: return "2017";
+                case 15: return "2019";
+                case 16: return "2022";
+                default: return v?.ToString() ?? "";
             }
         }
 
@@ -867,6 +909,7 @@ namespace SqlTextComplete.Core.Completion
         {
             foreach (var f in SqlKeywords.Functions)
             {
+                if (!SqlKeywords.IsAvailable(f.Name, _version)) { AddCompatEquivalent(items, f.Name, prefix, PFunction); continue; }
                 var shown = IdentifierHelper.ApplyKeywordCase(f.Name, _options.KeywordCase, prefix);
                 var insert = f.NoArgs && _options.CompleteParenthesesForNoArgFunctions ? shown + "()" : shown;
                 items.Add(new SqlCompletionItem(shown, insert, SqlCompletionKind.Function, PFunction)
@@ -881,7 +924,8 @@ namespace SqlTextComplete.Core.Completion
             if (Matcher.NormalizePattern(prefix).Length == 0)
                 return;
             var all = new Dictionary<string, SqlSnippet>(StringComparer.OrdinalIgnoreCase);
-            foreach (var s in SnippetCatalog.Defaults) all[s.Shortcut] = s;
+            foreach (var s in SnippetCatalog.Defaults)
+                if (s.AppliesTo(_version)) all[s.Shortcut] = s;
             foreach (var s in _options.ExtraSnippets) all[s.Shortcut] = s;
             foreach (var s in all.Values)
             {

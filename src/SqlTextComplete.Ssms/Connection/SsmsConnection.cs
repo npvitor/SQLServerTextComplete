@@ -9,27 +9,6 @@ using SqlTextComplete.Ssms.Infrastructure;
 
 namespace SqlTextComplete.Ssms.Connection
 {
-    /// <summary>Conexão da janela de consulta. Não guarda a string de conexão em texto; só sabe criar conexões.</summary>
-    internal sealed class ConnectionDescriptor
-    {
-        private readonly Func<string, IDbConnection> _factory;
-
-        public ConnectionDescriptor(string key, string server, string database, Func<string, IDbConnection> factory)
-        {
-            Key = key;
-            Server = server;
-            Database = database;
-            _factory = factory;
-        }
-
-        /// <summary>Identifica servidor + login (sem senha). Usado como chave de cache.</summary>
-        public string Key { get; }
-        public string Server { get; }
-        public string Database { get; }
-
-        public IDbConnection Create(string database) => _factory(database);
-    }
-
     /// <summary>
     /// Obtém a conexão da janela de consulta ativa via reflexão sobre APIs internas do SSMS
     /// (ServiceCache.ScriptFactory.CurrentlyActiveWndConnectionInfo). Não há dependência de compilação

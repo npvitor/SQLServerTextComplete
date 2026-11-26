@@ -118,7 +118,7 @@ namespace SqlTextComplete.Ssms.Completion
                     IMetadataProvider md = EmptyMetadataProvider.Instance;
                     if (conn != null)
                     {
-                        var db = ScriptAnalyzer.FindUseDatabase(text, caret) ?? conn.Database;
+                        var db = ScriptAnalyzer.FindUseDatabase(text, caret); // validado contra o servidor
                         md = new RequestMetadataProvider(_services.Metadata, conn, db, FirstLoadWaitMs);
                     }
                     token.ThrowIfCancellationRequested();

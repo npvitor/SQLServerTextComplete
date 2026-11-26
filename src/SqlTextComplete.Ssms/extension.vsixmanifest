@@ -20,5 +20,7 @@
   </Prerequisites>
   <Assets>
     <Asset Type="Microsoft.VisualStudio.MefComponent" Path="SqlTextComplete.dll" />
+    <!-- Menu Ferramentas > SQL Text Complete (pacote sem AutoLoad: só carrega no primeiro clique) -->
+    <Asset Type="Microsoft.VisualStudio.VsPackage" Path="SqlTextComplete.pkgdef" />
   </Assets>
 </PackageManifest>

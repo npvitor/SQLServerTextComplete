@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Instalador de arquivo único: SqlTextCompleteSetup.exe. Leva a extensão (DLL, manifesto, registro do menu)
+    embutida como recurso. .NET Framework 4.7.2 (já presente no Windows 10/11), sem dependências.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>SqlTextCompleteSetup</AssemblyName>
+    <RootNamespace>SqlTextComplete.Setup</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Deterministic>true</Deterministic>
+    <Version>0.1.0</Version>
+    <Product>SQL Text Complete</Product>
+    <AssemblyTitle>Instalador do SQL Text Complete</AssemblyTitle>
+    <Description>Instala ou remove a extensão SQL Text Complete do SSMS 22.</Description>
+    <PayloadDir>$(MSBuildThisFileDirectory)..\SqlTextComplete.Ssms\bin\$(Configuration)\net472\</PayloadDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- garante que a extensão é compilada antes; não referencia a DLL (só embute os arquivos) -->
+    <ProjectReference Include="..\SqlTextComplete.Ssms\SqlTextComplete.Ssms.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <!-- depois de compilar a extensão (ResolveProjectReferences) e antes de embutir recursos -->
+  <Target Name="EmbedPayload" AfterTargets="ResolveProjectReferences" BeforeTargets="PrepareResources">
+    <Error Condition="!Exists('$(PayloadDir)SqlTextComplete.dll')" Text="Extensão não compilada em $(PayloadDir)." />
+    <ItemGroup>
+      <EmbeddedResource Include="$(PayloadDir)SqlTextComplete.dll" LogicalName="payload/SqlTextComplete.dll" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(PayloadDir)extension.vsixmanifest" LogicalName="payload/extension.vsixmanifest" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(PayloadDir)SqlTextComplete.pkgdef" LogicalName="payload/SqlTextComplete.pkgdef" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\LICENSE" Condition="Exists('$(MSBuildThisFileDirectory)..\..\LICENSE')" LogicalName="payload/LICENSE" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+
+</Project>

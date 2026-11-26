@@ -18,7 +18,9 @@ namespace SqlTextComplete.Ssms.Connection
             "SET NOCOUNT ON; SET LOCK_TIMEOUT 3000; SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;\n";
 
         private const string LoadSql = Prelude + @"
-SELECT DB_NAME(), SCHEMA_NAME();
+SELECT DB_NAME(), SCHEMA_NAME(), CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)),
+       (SELECT compatibility_level FROM sys.databases WHERE database_id = DB_ID()),
+       CAST(SERVERPROPERTY('EngineEdition') AS int);
 SELECT name FROM sys.schemas WHERE schema_id < 16384 ORDER BY name;
 SELECT o.object_id, s.name, o.name, o.type, o.is_ms_shipped
 FROM sys.all_objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
@@ -113,13 +115,23 @@ SELECT SCHEMA_NAME(t.schema_id), t.name, t.is_table_type FROM sys.types t WHERE 
         private static DatabaseMetadata Read(IDataReader r)
         {
             // 1) banco e schema padrão
-            string dbName = null, defaultSchema = null;
+            string dbName = null, defaultSchema = null, productVersion = null;
+            int? compat = null, engineEdition = null;
             if (r.Read())
             {
                 dbName = Str(r, 0);
                 defaultSchema = Str(r, 1);
+                productVersion = Str(r, 2);
+                if (!r.IsDBNull(3)) compat = Convert.ToInt32(r.GetValue(3));
+                if (!r.IsDBNull(4)) engineEdition = Convert.ToInt32(r.GetValue(4));
             }
-            var md = new DatabaseMetadata(dbName, defaultSchema);
+            var md = new DatabaseMetadata(dbName, defaultSchema)
+            {
+                // Azure SQL (Database, Managed Instance, Synapse, Edge) sempre informa ProductVersion 12.x, mesmo com
+                // recursos novos: lá vale só o nível de compatibilidade do banco
+                ServerMajorVersion = IsAzure(engineEdition) ? null : ParseMajor(productVersion),
+                CompatibilityLevel = compat,
+            };
 
             // 2) schemas
             r.NextResult();
@@ -211,6 +223,18 @@ SELECT SCHEMA_NAME(t.schema_id), t.name, t.is_table_type FROM sys.types t WHERE 
 
             md.LoadedAtUtc = DateTime.UtcNow;
             return md;
+        }
+
+        /// <summary>SERVERPROPERTY('EngineEdition'): 5 = Azure SQL Database, 6 = Synapse, 8 = Managed Instance, 9 = Edge, 11 = Synapse serverless.</summary>
+        internal static bool IsAzure(int? engineEdition) =>
+            engineEdition == 5 || engineEdition == 6 || engineEdition == 8 || engineEdition == 9 || engineEdition == 11;
+
+        /// <summary>"10.50.6220.0" -> 10</summary>
+        internal static int? ParseMajor(string productVersion)
+        {
+            if (string.IsNullOrEmpty(productVersion)) return null;
+            int dot = productVersion.IndexOf('.');
+            return int.TryParse(dot > 0 ? productVersion.Substring(0, dot) : productVersion, out var v) ? v : (int?)null;
         }
 
         private static DbObjectType? MapType(string t)

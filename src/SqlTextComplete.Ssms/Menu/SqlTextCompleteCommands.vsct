@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Menu Ferramentas > SQL Text Complete. Compilado pelo VSCT (pacote Microsoft.VSSDK.BuildTools) para Menus.ctmenu,
+  embutido na DLL. O pacote só é carregado quando um item é clicado (nada roda na abertura do SSMS).
+-->
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Commands package="guidSqlTextCompletePackage">
+    <Menus>
+      <Menu guid="guidSqlTextCompleteCmdSet" id="SubMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="ToolsMenuGroup" />
+        <Strings>
+          <ButtonText>SQL Text Complete</ButtonText>
+          <CommandName>SQL Text Complete</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="guidSqlTextCompleteCmdSet" id="ToolsMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      </Group>
+      <Group guid="guidSqlTextCompleteCmdSet" id="SubMenuMainGroup" priority="0x0100">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenu" />
+      </Group>
+      <Group guid="guidSqlTextCompleteCmdSet" id="SubMenuFilesGroup" priority="0x0200">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenu" />
+      </Group>
+      <Group guid="guidSqlTextCompleteCmdSet" id="SubMenuUninstallGroup" priority="0x0300">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenu" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidSqlTextCompleteCmdSet" id="cmdToggle" priority="0x0100" type="Button">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenuMainGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Ativar / Pausar</ButtonText>
+          <CommandName>SqlTextComplete.AtivarPausar</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlTextCompleteCmdSet" id="cmdReload" priority="0x0200" type="Button">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenuMainGroup" />
+        <Strings>
+          <ButtonText>Recarregar metadados</ButtonText>
+          <CommandName>SqlTextComplete.RecarregarMetadados</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlTextCompleteCmdSet" id="cmdSettings" priority="0x0100" type="Button">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenuFilesGroup" />
+        <Strings>
+          <ButtonText>Configurações...</ButtonText>
+          <CommandName>SqlTextComplete.Configuracoes</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlTextCompleteCmdSet" id="cmdLog" priority="0x0200" type="Button">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenuFilesGroup" />
+        <Strings>
+          <ButtonText>Abrir log</ButtonText>
+          <CommandName>SqlTextComplete.AbrirLog</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlTextCompleteCmdSet" id="cmdUninstall" priority="0x0100" type="Button">
+        <Parent guid="guidSqlTextCompleteCmdSet" id="SubMenuUninstallGroup" />
+        <Strings>
+          <ButtonText>Desinstalar...</ButtonText>
+          <CommandName>SqlTextComplete.Desinstalar</CommandName>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidSqlTextCompletePackage" value="{3d8e6b4a-2f71-4c3e-9b5a-7c1d0e8f2a61}" />
+
+    <GuidSymbol name="guidSqlTextCompleteCmdSet" value="{5a2c9e17-8b43-4f6d-a0e2-91c7d3b5f480}">
+      <IDSymbol name="ToolsMenuGroup" value="0x1000" />
+      <IDSymbol name="SubMenu" value="0x1001" />
+      <IDSymbol name="SubMenuMainGroup" value="0x1002" />
+      <IDSymbol name="SubMenuFilesGroup" value="0x1003" />
+      <IDSymbol name="SubMenuUninstallGroup" value="0x1004" />
+      <IDSymbol name="cmdUninstall" value="0x0104" />
+      <IDSymbol name="cmdToggle" value="0x0100" />
+      <IDSymbol name="cmdReload" value="0x0101" />
+      <IDSymbol name="cmdSettings" value="0x0102" />
+      <IDSymbol name="cmdLog" value="0x0103" />
+    </GuidSymbol>
+
+    <!-- Menu principal do shell (vsshlids.h): Ferramentas = IDM_VS_MENU_TOOLS -->
+    <GuidSymbol name="guidSHLMainMenu" value="{d309f791-903f-11d0-9efc-00a0c911004f}">
+      <IDSymbol name="IDM_VS_MENU_TOOLS" value="0x0085" />
+    </GuidSymbol>
+  </Symbols>
+
+</CommandTable>

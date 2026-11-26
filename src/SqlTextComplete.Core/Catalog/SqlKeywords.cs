@@ -310,6 +310,39 @@ namespace SqlTextComplete.Core.Catalog
             new BuiltinFunction("SYSTEM_USER", "SYSTEM_USER", "Login atual.", noParens: true),
         };
 
+        /// <summary>
+        /// Versão principal mínima do SQL Server para funções, palavras-chave e tipos que não existem no 2008 (10).
+        /// 11 = 2012, 12 = 2014, 13 = 2016, 14 = 2017, 15 = 2019, 16 = 2022, 17 = 2025. Ausente = 2008 ou anterior.
+        /// </summary>
+        private static readonly Dictionary<string, int> MinVersions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            // 2012
+            ["IIF"] = 11, ["CHOOSE"] = 11, ["CONCAT"] = 11, ["FORMAT"] = 11, ["TRY_CAST"] = 11, ["TRY_CONVERT"] = 11,
+            ["PARSE"] = 11, ["TRY_PARSE"] = 11, ["EOMONTH"] = 11, ["DATEFROMPARTS"] = 11, ["DATETIME2FROMPARTS"] = 11,
+            ["LAG"] = 11, ["LEAD"] = 11, ["FIRST_VALUE"] = 11, ["LAST_VALUE"] = 11,
+            ["THROW"] = 11, ["OFFSET"] = 11, ["ONLY"] = 11,
+            // 2016
+            ["STRING_SPLIT"] = 13, ["DATEDIFF_BIG"] = 13, ["ISJSON"] = 13, ["JSON_VALUE"] = 13, ["JSON_QUERY"] = 13,
+            ["JSON_MODIFY"] = 13, ["OPENJSON"] = 13, ["COMPRESS"] = 13, ["DECOMPRESS"] = 13,
+            ["DROP TABLE IF EXISTS"] = 13, ["CREATE OR ALTER"] = 13, ["CREATE OR ALTER PROCEDURE"] = 13,
+            ["CREATE OR ALTER VIEW"] = 13, ["CREATE OR ALTER FUNCTION"] = 13, ["FOR JSON PATH"] = 13,
+            // 2017
+            ["STRING_AGG"] = 14, ["CONCAT_WS"] = 14, ["TRANSLATE"] = 14, ["TRIM"] = 14, ["WITHIN GROUP"] = 14,
+            // 2019
+            ["APPROX_COUNT_DISTINCT"] = 15,
+            // 2022
+            ["GREATEST"] = 16, ["LEAST"] = 16, ["DATETRUNC"] = 16, ["DATE_BUCKET"] = 16, ["GENERATE_SERIES"] = 16,
+            ["JSON_OBJECT"] = 16, ["JSON_ARRAY"] = 16,
+            // 2025
+            ["REGEXP_LIKE"] = 17, ["REGEXP_REPLACE"] = 17, ["REGEXP_SUBSTR"] = 17, ["REGEXP_INSTR"] = 17, ["REGEXP_COUNT"] = 17,
+            ["JSON_OBJECTAGG"] = 17, ["JSON_ARRAYAGG"] = 17, ["JSON_CONTAINS"] = 17, ["VECTOR_DISTANCE"] = 17,
+            ["AI_GENERATE_EMBEDDINGS"] = 17, ["CURRENT_DATE"] = 17, ["json"] = 17, ["vector"] = 17,
+        };
+
+        /// <summary>Existe nesta versão? (null = versão desconhecida: tudo é sugerido)</summary>
+        public static bool IsAvailable(string word, int? version) =>
+            version == null || word == null || !MinVersions.TryGetValue(word, out var min) || version.Value >= min;
+
         private static Dictionary<string, BuiltinFunction> _functionsByName;
 
         public static BuiltinFunction FindFunction(string name)

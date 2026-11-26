@@ -1,0 +1,9 @@
+[$RootKey$\Packages\{3d8e6b4a-2f71-4c3e-9b5a-7c1d0e8f2a61}]
+@="SqlTextCompletePackage"
+"InprocServer32"="$WinDir$\SYSTEM32\MSCOREE.DLL"
+"Class"="SqlTextComplete.Ssms.Menu.SqlTextCompletePackage"
+"CodeBase"="$PackageFolder$\SqlTextComplete.dll"
+"AllowsBackgroundLoad"=dword:00000001
+
+[$RootKey$\Menus]
+"{3d8e6b4a-2f71-4c3e-9b5a-7c1d0e8f2a61}"=", Menus.ctmenu, 1"
