@@ -89,6 +89,65 @@ namespace SqlTextComplete.Core.Completion
         }
 
         /// <summary>Se o caractere digitado deve confirmar o item selecionado.</summary>
+        /// <summary>
+        /// Texto a inserir quando o item é confirmado digitando <paramref name="ch"/> (o caractere é inserido depois):
+        /// com "(", corta no primeiro parêntese ("GETDATE()" -> "GETDATE", "dbo.fn($|$)" -> "dbo.fn"), senão ficaria
+        /// "GETDATE()(" ; com ".", tira o alias automático ("Customers c" -> "Customers"), senão ficaria "Customers c.".
+        /// </summary>
+        public static string InsertTextForCommitChar(SqlCompletionItem item, char ch)
+        {
+            string insert = item?.InsertText ?? item?.DisplayText ?? string.Empty;
+            switch (ch)
+            {
+                case '(':
+                {
+                    int p = IndexOfTopLevel(insert, c => c == '(');
+                    return p > 0 ? insert.Substring(0, p).TrimEnd() : insert;
+                }
+                case '.':
+                    if (item != null && (item.Kind == SqlCompletionKind.Table || item.Kind == SqlCompletionKind.View ||
+                                         item.Kind == SqlCompletionKind.Synonym || item.Kind == SqlCompletionKind.Cte ||
+                                         item.Kind == SqlCompletionKind.TempTable))
+                    {
+                        int s = LastIndexOfTopLevel(insert, c => c == ' ');
+                        return s > 0 ? insert.Substring(0, s) : insert;
+                    }
+                    return insert;
+                default:
+                    return insert;
+            }
+        }
+
+        // posições fora de [colchetes] e "aspas"
+        private static int IndexOfTopLevel(string s, Func<char, bool> pred)
+        {
+            char close = '\0';
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (close != '\0') { if (c == close) close = '\0'; continue; }
+                if (c == '[') { close = ']'; continue; }
+                if (c == '"') { close = '"'; continue; }
+                if (pred(c)) return i;
+            }
+            return -1;
+        }
+
+        private static int LastIndexOfTopLevel(string s, Func<char, bool> pred)
+        {
+            int last = -1;
+            char close = '\0';
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (close != '\0') { if (c == close) close = '\0'; continue; }
+                if (c == '[') { close = ']'; continue; }
+                if (c == '"') { close = '"'; continue; }
+                if (pred(c)) last = i;
+            }
+            return last;
+        }
+
         public static bool ShouldCommitOnChar(SqlCompletionItem item, string typedText, char ch)
         {
             if (item == null)
@@ -932,9 +991,19 @@ namespace SqlTextComplete.Core.Completion
                 items.Add(new SqlCompletionItem(s.Shortcut, s.Text, SqlCompletionKind.Snippet, PSnippet)
                 {
                     Suffix = s.Description,
-                    Description = "Snippet: " + s.Description + "\n\n" + s.Text.Replace(SnippetCatalog.CaretMarker, ""),
+                    Description = SnippetDescription(s),
                 });
             }
+        }
+
+        /// <summary>"Snippet: descrição" e, se for diferente da descrição, o texto que será inserido.</summary>
+        internal static string SnippetDescription(SqlSnippet s)
+        {
+            string text = (s.Text ?? string.Empty).Replace(SnippetCatalog.CaretMarker, "");
+            string title = "Snippet: " + s.Description;
+            return string.Equals(text.Trim(), (s.Description ?? string.Empty).Trim(), StringComparison.Ordinal)
+                ? title
+                : title + "\n\n" + text;
         }
 
         private static void AddVariables(List<SqlCompletionItem> items, BatchAnalysis ba, int wordStart)
@@ -1244,9 +1313,12 @@ namespace SqlTextComplete.Core.Completion
             var dbNames = md.GetDatabaseNames();
             bool IsDb(string n) => dbNames.Any(d => string.Equals(d, n, StringComparison.OrdinalIgnoreCase));
 
+            // "alias.*" só é válido na lista do SELECT (não em WHERE, ON, GROUP BY, ORDER BY...)
+            bool starAllowed = ctx.Clause == "SELECT" || ctx.Clause == "DISTINCT" || ctx.Clause == "TOP";
+
             void AddColumnsOf(ResolvedSource src, string exposedForStar)
             {
-                if (src.Columns.Count > 0 && exposedForStar != null)
+                if (src.Columns.Count > 0 && exposedForStar != null && starAllowed)
                 {
                     var list = string.Join(", " + IdentifierHelper.Quote(exposedForStar) + ".", src.Columns.Select(c => IdentifierHelper.Quote(c.Key)));
                     items.Add(new SqlCompletionItem("* (todas as colunas)", list, SqlCompletionKind.Column, PStar)

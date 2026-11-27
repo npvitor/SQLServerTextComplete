@@ -269,5 +269,66 @@ namespace SqlTextComplete.Core.Tests
             Assert.Contains(r.Items, i => i.Kind == SqlCompletionKind.Table);
             Assert.DoesNotContain(r.Items, i => i.Kind == SqlCompletionKind.Keyword && i.DisplayText == "DELETE FROM");
         }
+
+        // teste de usabilidade no SSMS: "alias.*" aparecia em WHERE/ON, onde não é válido
+        [Theory]
+        [InlineData("SELECT * FROM Customers c WHERE c.|")]
+        [InlineData("SELECT * FROM Orders o JOIN Customers c ON c.|")]
+        [InlineData("SELECT * FROM Customers c ORDER BY c.|")]
+        public void AliasDot_ForaDoSelect_NaoOfereceEstrela(string text)
+        {
+            var r = Complete(text);
+            Assert.Contains(r.Items, i => i.DisplayText == "Name");
+            Assert.DoesNotContain(r.Items, i => i.FilterText == "*");
+        }
+
+        [Fact]
+        public void Snippet_DescricaoNaoRepeteOTexto()
+        {
+            var r = Complete("sst|");
+            var sst = r.Items.Single(i => i.Kind == SqlCompletionKind.Snippet && i.DisplayText == "sst");
+            Assert.Equal("Snippet: " + sst.Suffix, sst.Description);
+        }
+
+        // a expansão de * numa consulta de uma linha usava LF num documento CRLF e deixava o FROM colado
+        [Fact]
+        public void ExpandStar_UmaLinha_UsaQuebraDoEditorEPassaFromParaALinhaSeguinte()
+        {
+            var text = "SELECT * FROM Orders o JOIN Customers c ON c.Id = o.CustomerId";
+            var edit = EditorFeatures.TryExpandStar(text, 8, TestData.Provider(), "\r\n");
+            Assert.NotNull(edit);
+            var result = text.Substring(0, edit.Start) + edit.Text + text.Substring(edit.Start + edit.Length);
+            var semCrlf = result.Replace("\r\n", "");
+            Assert.DoesNotContain("\n", semCrlf); // nenhum LF ou CR solto
+            Assert.DoesNotContain("\r", semCrlf);
+            Assert.Contains("c.Email\r\nFROM Orders o", result);
+            Assert.StartsWith("SELECT o.OrderId,\r\n       o.CustomerId,", result);
+        }
+
+        // teste no SSMS: "getd(" virava "GETDATE()(" e "veic." virava "Veiculo v."
+        [Theory]
+        [InlineData("GETDATE()", SqlCompletionKind.Function, '(', "GETDATE")]
+        [InlineData("dbo.fnItens($|$)", SqlCompletionKind.TableFunction, '(', "dbo.fnItens")]
+        [InlineData("[Pedido(antigo)] p", SqlCompletionKind.Table, '(', "[Pedido(antigo)] p")]
+        [InlineData("Customers c", SqlCompletionKind.Table, '.', "Customers")]
+        [InlineData("[Order Details] od", SqlCompletionKind.Table, '.', "[Order Details]")]
+        [InlineData("[Order Details]", SqlCompletionKind.Table, '.', "[Order Details]")]
+        [InlineData("dbo", SqlCompletionKind.Schema, '.', "dbo")]
+        [InlineData("Customers c", SqlCompletionKind.Table, ',', "Customers c")]
+        public void ConfirmarComCaractere_AjustaOTextoInserido(string insert, SqlCompletionKind kind, char ch, string expected)
+        {
+            var item = new SqlCompletionItem("x", insert, kind, 0);
+            Assert.Equal(expected, CompletionEngine.InsertTextForCommitChar(item, ch));
+        }
+
+        [Fact]
+        public void ExpandStar_DocumentoLf_ContinuaLf()
+        {
+            var text = "-- x\nSELECT * FROM Orders o JOIN Customers c ON c.Id = o.CustomerId";
+            var edit = EditorFeatures.TryExpandStar(text, 13, TestData.Provider(), "\r\n");
+            Assert.NotNull(edit);
+            Assert.DoesNotContain("\r", edit.Text);
+            Assert.EndsWith("c.Email\n", edit.Text);
+        }
     }
 }

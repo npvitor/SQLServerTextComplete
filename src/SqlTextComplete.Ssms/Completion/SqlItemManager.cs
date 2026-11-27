@@ -17,10 +17,36 @@ namespace SqlTextComplete.Ssms.Completion
     [Export(typeof(IAsyncCompletionItemManagerProvider))]
     [Name("SqlTextComplete.ItemManager")]
     [ContentType("text")]
+    // O editor registra o "DefaultCompletionItemManager" para o mesmo tipo "text" e usa o primeiro da ordem.
+    // Sem isto, o padrão vencia nos editores SQL: lista em ordem alfabética, sessão viva depois do fim da palavra
+    // e . , ( ) ; = sem confirmar o item. Sessões que não são nossas (JSON, XML, IntelliSense nativo...) são
+    // repassadas ao gerenciador padrão, então os outros editores continuam como antes.
+    [Order(Before = DefaultManagerName)]
     internal sealed class SqlItemManagerProvider : IAsyncCompletionItemManagerProvider
     {
-        private static readonly SqlItemManager Instance = new SqlItemManager();
-        public IAsyncCompletionItemManager GetOrCreate(ITextView textView) => Instance;
+        internal const string DefaultManagerName = "DefaultCompletionItemManager";
+
+        [ImportMany]
+        internal IEnumerable<Lazy<IAsyncCompletionItemManagerProvider, IDictionary<string, object>>> AllProviders = null;
+
+        public IAsyncCompletionItemManager GetOrCreate(ITextView textView) =>
+            textView.Properties.GetOrCreateSingletonProperty(() => new SqlItemManager(FindDefault(textView)));
+
+        private IAsyncCompletionItemManager FindDefault(ITextView textView)
+        {
+            try
+            {
+                var provider = AllProviders?.FirstOrDefault(p =>
+                    p.Metadata != null && p.Metadata.TryGetValue("Name", out var n) && n is string s &&
+                    string.Equals(s, DefaultManagerName, StringComparison.Ordinal));
+                return provider?.Value.GetOrCreate(textView);
+            }
+            catch (Exception ex)
+            {
+                Infrastructure.Log.Error("Gerenciador de completação padrão", ex);
+                return null;
+            }
+        }
     }
 
     /// <summary>
@@ -30,10 +56,21 @@ namespace SqlTextComplete.Ssms.Completion
     internal sealed class SqlItemManager : IAsyncCompletionItemManager
     {
         private const int MaxShown = 2000;
+        private readonly IAsyncCompletionItemManager _fallback;
+
+        public SqlItemManager(IAsyncCompletionItemManager fallback)
+        {
+            _fallback = fallback;
+        }
+
+        private bool Delegate(IAsyncCompletionSession session) =>
+            _fallback != null && !session.Properties.ContainsProperty(SqlCompletionSource.OwnSessionKey);
 
         public Task<ImmutableArray<CompletionItem>> SortCompletionListAsync(IAsyncCompletionSession session,
             AsyncCompletionSessionInitialDataSnapshot data, CancellationToken token)
         {
+            if (Delegate(session))
+                return _fallback.SortCompletionListAsync(session, data, token);
             return Task.FromResult(data.InitialItemList
                 .OrderBy(i => i.SortText, StringComparer.OrdinalIgnoreCase)
                 .ToImmutableArray());
@@ -42,6 +79,8 @@ namespace SqlTextComplete.Ssms.Completion
         public Task<FilteredCompletionModel> UpdateCompletionListAsync(IAsyncCompletionSession session,
             AsyncCompletionSessionDataSnapshot data, CancellationToken token)
         {
+            if (Delegate(session))
+                return _fallback.UpdateCompletionListAsync(session, data, token);
             string typed = session.ApplicableToSpan.GetText(data.Snapshot);
             // a palavra terminou (espaço, operador, outra palavra): null encerra a sessão; o handler de digitação
             // reabre a lista no contexto novo (ex.: tabelas depois de "FROM ")

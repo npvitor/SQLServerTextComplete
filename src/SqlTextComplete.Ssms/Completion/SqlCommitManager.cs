@@ -53,7 +53,7 @@ namespace SqlTextComplete.Ssms.Completion
                 if (!explicitKey && !CompletionEngine.ShouldCommitOnChar(ci, span.GetText(), typedChar))
                     return new CommitResult(isHandled: true, behavior: CommitBehavior.CancelCommit);
 
-                string insert = ci.InsertText ?? ci.DisplayText;
+                string insert = explicitKey ? ci.InsertText ?? ci.DisplayText : CompletionEngine.InsertTextForCommitChar(ci, typedChar);
                 int caretOffset = -1;
                 int marker = insert.IndexOf(SnippetCatalog.CaretMarker, StringComparison.Ordinal);
                 string before = marker >= 0 ? insert.Substring(0, marker) : insert;

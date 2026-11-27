@@ -29,7 +29,8 @@ namespace SqlTextComplete.Core.Completion
         /// "SELECT *" + Tab => lista de colunas. Funciona com "*" e "alias.*".
         /// Retorna null se não houver o que expandir.
         /// </summary>
-        public static TextEdit TryExpandStar(string text, int caret, IMetadataProvider md)
+        /// <param name="newLine">Quebra de linha do editor, usada quando o texto ainda não tem nenhuma (padrão: CRLF).</param>
+        public static TextEdit TryExpandStar(string text, int caret, IMetadataProvider md, string newLine = null)
         {
             if (string.IsNullOrEmpty(text) || caret <= 0 || caret > text.Length || text[caret - 1] != '*')
                 return null;
@@ -83,20 +84,43 @@ namespace SqlTextComplete.Core.Completion
 
             var cols = list.Split('\u0001');
             string joined;
+            int end = caret;
             if (cols.Length > 4)
             {
                 // uma coluna por linha, alinhada à posição do '*'
                 int lineStart = text.LastIndexOf('\n', Math.Max(0, start - 1)) + 1;
                 var indent = new string(text.Substring(lineStart, start - lineStart).Select(c => c == '\t' ? '\t' : ' ').ToArray());
-                string nl = text.Contains("\r\n") ? "\r\n" : "\n";
+                string nl = DetectNewLine(text, newLine);
                 joined = string.Join("," + nl + indent, cols);
+
+                // o que vinha depois do '*' na mesma linha (ex.: "FROM t") vai para a linha seguinte,
+                // com a indentação da linha do SELECT, em vez de ficar colado na última coluna
+                int p = caret;
+                while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
+                if (p < text.Length && text[p] != '\r' && text[p] != '\n' && text[p] != ',' &&
+                    !ScriptAnalyzer.IsInsideCommentOrStringFast(text, p) && !(text[p] == '-' && p + 1 < text.Length && text[p + 1] == '-'))
+                {
+                    int baseEnd = lineStart;
+                    while (baseEnd < start && (text[baseEnd] == ' ' || text[baseEnd] == '\t')) baseEnd++;
+                    joined += nl + text.Substring(lineStart, baseEnd - lineStart);
+                    end = p;
+                }
             }
             else
             {
                 joined = string.Join(", ", cols);
             }
 
-            return new TextEdit(start, caret - start, joined);
+            return new TextEdit(start, end - start, joined);
+        }
+
+        /// <summary>A quebra de linha já usada no texto; se não houver nenhuma, a do editor (ou CRLF).</summary>
+        internal static string DetectNewLine(string text, string fallback)
+        {
+            int i = text.IndexOf('\n');
+            if (i > 0 && text[i - 1] == '\r') return "\r\n";
+            if (i >= 0) return "\n";
+            return string.IsNullOrEmpty(fallback) ? "\r\n" : fallback;
         }
 
         private static bool IsTopParen(List<SqlToken> toks, int closeIdx)

@@ -22,6 +22,10 @@ namespace SqlTextComplete.Ssms.Commands
     [Name("SqlTextComplete.TypingHandler")]
     [ContentType("text")]
     [TextViewRole(PredefinedTextViewRoles.Editable)]
+    // Precisa envolver o handler de completação do editor. Ele insere o caractere (next), pergunta à sessão se deve
+    // confirmar com ele, desfaz a inserção e confirma. Se rodássemos dentro desse "next", RestartStaleSession veria
+    // a palavra terminada por , ( . ; e encerraria a sessão antes da pergunta: nada era confirmado.
+    [Order(Before = "CompletionCommandHandler")]
     internal sealed class SqlTypingHandler :
         IChainedCommandHandler<TypeCharCommandArgs>,
         IChainedCommandHandler<ReturnKeyCommandArgs>,
@@ -137,7 +141,8 @@ namespace SqlTextComplete.Ssms.Commands
                             ? (Core.Metadata.IMetadataProvider)Core.Metadata.EmptyMetadataProvider.Instance
                             // waitMs = 0: na thread de UI nunca espera o banco; usa só o que já está em cache
                             : new RequestMetadataProvider(Services.Metadata, conn, ScriptAnalyzer.FindUseDatabase(text, caret.Position), 0);
-                        var edit = EditorFeatures.TryExpandStar(text, caret.Position, md);
+                        var edit = EditorFeatures.TryExpandStar(text, caret.Position, md,
+                            view.Options.GetOptionValue(DefaultOptions.NewLineCharacterOptionId));
                         if (edit != null)
                         {
                             args.SubjectBuffer.Replace(new Span(edit.Start, edit.Length), edit.Text);
@@ -177,10 +182,12 @@ namespace SqlTextComplete.Ssms.Commands
 
         public string DisplayName => "SQL Text Complete - Formatar";
 
-        private bool Active(ITextView view, out SettingsData settings)
+        private bool Active(ITextView view, out SettingsData settings) => IsActive(Services, view, out settings);
+
+        internal static bool IsActive(SqlServices services, ITextView view, out SettingsData settings)
         {
-            settings = Services?.Settings.Current;
-            return settings != null && settings.Enabled && settings.Formatter && Services.IsSql(view.TextBuffer);
+            settings = services?.Settings.Current;
+            return settings != null && settings.Enabled && settings.Formatter && services.IsSql(view.TextBuffer);
         }
 
         public CommandState GetCommandState(FormatDocumentCommandArgs args) =>
@@ -192,28 +199,36 @@ namespace SqlTextComplete.Ssms.Commands
         public bool ExecuteCommand(FormatDocumentCommandArgs args, CommandExecutionContext ctx)
         {
             if (!Active(args.TextView, out var s)) return false;
-            var snap = args.SubjectBuffer.CurrentSnapshot;
-            return FormatSpan(args.SubjectBuffer, new Span(0, snap.Length), 0, s);
+            return FormatDocument(args.SubjectBuffer, s);
         }
 
         public bool ExecuteCommand(FormatSelectionCommandArgs args, CommandExecutionContext ctx)
         {
             if (!Active(args.TextView, out var s)) return false;
+            return FormatSelection(args.TextView, args.SubjectBuffer, s);
+        }
+
+        /// <summary>Formata o documento inteiro.</summary>
+        internal static bool FormatDocument(ITextBuffer buffer, SettingsData s) =>
+            FormatSpan(buffer, new Span(0, buffer.CurrentSnapshot.Length), 0, s);
+
+        /// <summary>Formata as linhas da seleção (ou o documento, se não houver seleção).</summary>
+        internal static bool FormatSelection(ITextView view, ITextBuffer buffer, SettingsData s)
+        {
             try
             {
-                var view = args.TextView;
                 if (view.Selection.IsEmpty)
-                    return FormatSpan(args.SubjectBuffer, new Span(0, args.SubjectBuffer.CurrentSnapshot.Length), 0, s);
+                    return FormatDocument(buffer, s);
 
                 // linhas inteiras da seleção; mantém o nível de indentação da primeira linha
                 var sel = view.Selection.StreamSelectionSpan.SnapshotSpan;
-                if (sel.Snapshot.TextBuffer != args.SubjectBuffer) return false;
+                if (sel.Snapshot.TextBuffer != buffer) return false;
                 var first = sel.Start.GetContainingLine();
                 var last = (sel.End.Position > sel.Start.Position && sel.End == sel.End.GetContainingLine().Start
                     ? sel.Snapshot.GetLineFromPosition(sel.End.Position - 1)
                     : sel.End.GetContainingLine());
                 int level = IndentLevel(first.GetText(), s.ToFormatOptions().IndentSize);
-                return FormatSpan(args.SubjectBuffer, Span.FromBounds(first.Start, last.End), level, s);
+                return FormatSpan(buffer, Span.FromBounds(first.Start, last.End), level, s);
             }
             catch (Exception ex)
             {

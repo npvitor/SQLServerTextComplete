@@ -85,6 +85,9 @@ namespace SqlTextComplete.Ssms.Infrastructure
         private static readonly string Dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SqlTextComplete");
 
+        /// <summary>UTF-8 sem BOM (<see cref="Encoding.UTF8"/> grava o BOM, que o leitor JSON recusa).</summary>
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
+
         private readonly object _gate = new object();
         private SettingsData _current = new SettingsData();
         private DateTime _lastWrite = DateTime.MinValue;
@@ -116,7 +119,7 @@ namespace SqlTextComplete.Ssms.Infrastructure
                 if (!File.Exists(path))
                 {
                     Directory.CreateDirectory(Dir);
-                    File.WriteAllText(path, Serialize(new SettingsData()), Encoding.UTF8);
+                    File.WriteAllText(path, Serialize(new SettingsData()), Utf8NoBom);
                 }
                 var write = File.GetLastWriteTimeUtc(path);
                 if (write == _lastWrite)
@@ -129,11 +132,7 @@ namespace SqlTextComplete.Ssms.Infrastructure
                     Log.Info("settings.json ignorado: arquivo grande demais.");
                     return;
                 }
-                using (var fs = File.OpenRead(path))
-                {
-                    var ser = new DataContractJsonSerializer(typeof(SettingsData));
-                    _current = (SettingsData)ser.ReadObject(fs) ?? new SettingsData();
-                }
+                _current = Deserialize(path) ?? new SettingsData();
             }
             catch (Exception ex)
             {
@@ -147,7 +146,7 @@ namespace SqlTextComplete.Ssms.Infrastructure
         {
             if (File.Exists(FilePath)) return;
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, Serialize(new SettingsData()), Encoding.UTF8);
+            File.WriteAllText(FilePath, Serialize(new SettingsData()), Utf8NoBom);
         }
 
         /// <summary>Lê o arquivo agora (sem cache), só para consulta. Em caso de erro, devolve os padrões.</summary>
@@ -169,8 +168,7 @@ namespace SqlTextComplete.Ssms.Infrastructure
                     Log.Info("settings.json grande demais; não foi alterado.");
                     return false;
                 }
-                using (var fs = File.OpenRead(FilePath))
-                    data = (SettingsData)new DataContractJsonSerializer(typeof(SettingsData)).ReadObject(fs);
+                data = Deserialize(FilePath);
                 return data != null;
             }
             catch (Exception ex)
@@ -186,18 +184,33 @@ namespace SqlTextComplete.Ssms.Infrastructure
         {
             Directory.CreateDirectory(Dir);
             var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, Serialize(data), Encoding.UTF8);
+            File.WriteAllText(tmp, Serialize(data), Utf8NoBom);
             if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
             else File.Move(tmp, FilePath);
+        }
+
+        /// <summary>
+        /// Lê o JSON tolerando BOM: o leitor JSON do .NET Framework recusa o BOM do UTF-8, e versões anteriores
+        /// da extensão (e editores como o próprio SSMS) gravam o arquivo com ele.
+        /// </summary>
+        internal static SettingsData Deserialize(string path) => ReadJson<SettingsData>(path);
+
+        /// <summary>Lê um arquivo JSON pequeno com <see cref="DataContractJsonSerializer"/>, ignorando o BOM do UTF-8.</summary>
+        internal static T ReadJson<T>(string path) where T : class
+        {
+            var bytes = File.ReadAllBytes(path);
+            int skip = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            using (var ms = new MemoryStream(bytes, skip, bytes.Length - skip, writable: false))
+                return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(ms);
         }
 
         private static string Serialize(SettingsData data)
         {
             using (var ms = new MemoryStream())
             {
-                using (var writer = JsonReaderWriterFactory.CreateJsonWriter(ms, Encoding.UTF8, ownsStream: false, indent: true))
+                using (var writer = JsonReaderWriterFactory.CreateJsonWriter(ms, Utf8NoBom, ownsStream: false, indent: true))
                     new DataContractJsonSerializer(typeof(SettingsData)).WriteObject(writer, data);
-                return Encoding.UTF8.GetString(ms.ToArray());
+                return Utf8NoBom.GetString(ms.ToArray()).TrimStart('﻿');
             }
         }
     }

@@ -23,8 +23,7 @@ namespace SqlTextComplete.Ssms.Infrastructure
                 var dir = Path.GetDirectoryName(typeof(InstallOptions).Assembly.Location);
                 var path = Path.Combine(dir, FileName);
                 if (!File.Exists(path) || new FileInfo(path).Length > 64 * 1024) return null;
-                using (var fs = File.OpenRead(path))
-                    return (InstallOptions)new DataContractJsonSerializer(typeof(InstallOptions)).ReadObject(fs);
+                return SettingsProvider.ReadJson<InstallOptions>(path);
             }
             catch (Exception ex)
             {
@@ -43,18 +42,47 @@ namespace SqlTextComplete.Ssms.Infrastructure
         public const string Moniker = "languages.sql.intelliSense.enableIntellisense";
         private static bool _firstRunDone;
 
+        // Tipo do serviço: no SSMS 22 (shell do VS 18) fica no namespace "Internal"; o outro é o nome do SDK público.
+        private static readonly string[] ServiceTypeNames =
+        {
+            "Microsoft.Internal.VisualStudio.Shell.Interop.SVsUnifiedSettingsManager, Microsoft.Internal.VisualStudio.Interop",
+            "Microsoft.VisualStudio.Shell.Interop.SVsUnifiedSettingsManager",
+        };
+
+        private static UnifiedSettings.ISettingsManager _cached;
+        private static bool _resolveLogged;
+
         /// <summary>Gerenciador de configurações do SSMS (MEF ou serviço global); null se indisponível.</summary>
         public static UnifiedSettings.ISettingsManager Resolve(UnifiedSettings.ISettingsManager fromMef)
         {
             if (fromMef != null) return fromMef;
-            try
+            if (_cached != null) return _cached;
+            if (!ThreadHelper.CheckAccess()) return null; // serviços globais só na thread de UI
+            foreach (var name in ServiceTypeNames)
             {
-                var serviceType = AppDomain.CurrentDomain.GetAssemblies()
-                    .Select(a => { try { return a.GetType("Microsoft.VisualStudio.Shell.Interop.SVsUnifiedSettingsManager", false); } catch { return null; } })
-                    .FirstOrDefault(t => t != null);
-                return serviceType == null ? null : ServiceProvider.GlobalProvider.GetService(serviceType) as UnifiedSettings.ISettingsManager;
+                try
+                {
+                    var serviceType = Type.GetType(name, throwOnError: false) ??
+                        AppDomain.CurrentDomain.GetAssemblies()
+                            .Select(a => { try { return a.GetType(name.Split(',')[0], false); } catch { return null; } })
+                            .FirstOrDefault(t => t != null);
+                    if (serviceType == null) continue;
+
+                    var service = ServiceProvider.GlobalProvider.GetService(serviceType);
+                    if (service is UnifiedSettings.ISettingsManager manager)
+                        return _cached = manager;
+                    if (service != null && !_resolveLogged)
+                    {
+                        _resolveLogged = true;
+                        Log.Info("Serviço " + serviceType.FullName + " não expõe ISettingsManager (" + service.GetType().FullName + ").");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!_resolveLogged) { _resolveLogged = true; Log.Error("Obter a API de configurações do SSMS", ex); }
+                }
             }
-            catch { return null; }
+            return null;
         }
 
         /// <summary>Altera a opção nativa. Retorna false se não foi possível (o motivo vai para o log).</summary>
