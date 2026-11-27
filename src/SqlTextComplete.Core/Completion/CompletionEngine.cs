@@ -438,6 +438,25 @@ namespace SqlTextComplete.Core.Completion
             return -1;
         }
 
+        /// <summary>O token é o "*" de "SELECT *", ", *", "a.*", "TOP 10 *" ou "TOP (10) *" (não uma multiplicação)?</summary>
+        private static bool IsSelectStar(List<SqlToken> toks, int idx)
+        {
+            if (idx < 1 || toks[idx].Text != "*")
+                return false;
+            var before = toks[idx - 1];
+            if (before.Is("SELECT") || before.Is("DISTINCT") || before.Is("ALL") ||
+                before.Kind == SqlTokenKind.Comma || before.Kind == SqlTokenKind.Dot)
+                return true;
+            if (before.Kind == SqlTokenKind.Number && idx >= 2 && toks[idx - 2].Is("TOP"))
+                return true;
+            if (before.Kind == SqlTokenKind.CloseParen)
+            {
+                int open = MatchOpenBackward(toks, idx - 1);
+                return open > 0 && toks[open - 1].Is("TOP");
+            }
+            return false;
+        }
+
         private static Ctx InExpression(List<SqlToken> toks, int j, int prevIdx, string kw, Ctx ctx, int sStart)
         {
             ctx.Clause = kw;
@@ -472,7 +491,9 @@ namespace SqlTextComplete.Core.Completion
                     }
                 }
                 ctx.Kind = CompletionContextKind.AfterExpression;
-                ctx.Suggestion = kw == "SELECT" || kw == "DISTINCT" || kw == "TOP";
+                // na lista do SELECT, depois de uma expressão o usuário pode digitar um alias novo: seleção suave.
+                // Depois de "*" ou "a.*" não existe alias, então a seleção é normal (Enter confirma "FROM").
+                ctx.Suggestion = (kw == "SELECT" || kw == "DISTINCT" || kw == "TOP") && !IsSelectStar(toks, prevIdx);
                 return ctx;
             }
 

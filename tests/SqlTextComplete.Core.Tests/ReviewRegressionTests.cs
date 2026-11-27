@@ -321,6 +321,33 @@ namespace SqlTextComplete.Core.Tests
             Assert.Equal(expected, CompletionEngine.InsertTextForCommitChar(item, ch));
         }
 
+        // Ctrl+Espaço com o cursor no meio da palavra: a lista vale para a palavra inteira
+        [Theory]
+        [InlineData("SELECT * F|R")]
+        [InlineData("SELECT * FR|")]
+        [InlineData("SELECT * |FR")]
+        public void CursorNaPalavra_SubstituiAPalavraInteira(string text)
+        {
+            var r = Complete(text);
+            Assert.Equal(9, r.ReplaceStart);
+            Assert.Equal(2, r.ReplaceLength);
+            Assert.Contains(r.Items, i => i.Kind == SqlCompletionKind.Keyword && i.DisplayText == "FROM");
+        }
+
+        // teste no SSMS: Enter não confirmava "FROM" em "SELECT * fr" (seleção suave, como se fosse um alias)
+        [Theory]
+        [InlineData("SELECT * fr|", false)]
+        [InlineData("SELECT c.* fr|", false)]
+        [InlineData("SELECT TOP 10 * fr|", false)]
+        [InlineData("SELECT TOP (10) * fr|", false)]
+        [InlineData("SELECT Id, * fr|", false)]
+        [InlineData("SELECT Id fr|", true)]        // aqui pode ser um alias novo
+        [InlineData("SELECT Total * fr|", false)]  // multiplicação: "fr" é operando, não alias
+        public void DepoisDaEstrela_SelecaoNormal(string text, bool suggestion)
+        {
+            Assert.Equal(suggestion, Complete(text).SuggestionMode);
+        }
+
         [Fact]
         public void ExpandStar_DocumentoLf_ContinuaLf()
         {

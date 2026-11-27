@@ -28,6 +28,8 @@ Também entende colunas de **CTEs**, **subconsultas** (`(SELECT ...) d`), **tabe
 
 **Filtro inteligente:** prefixo, iniciais/CamelCase (`cid` → `CustomerId`, `soh` → `SalesOrderHeader`) e "contém". Os filtros na base da lista são Colunas, Tabelas, Rotinas, Palavras‑chave e Snippets.
 
+**Reabrir a lista:** `Ctrl+Espaço` (ou `Ctrl+J`) abre a lista na palavra onde o cursor está, no meio ou no fim dela, por exemplo depois de clicar em outro lugar e voltar. A lista sempre aparece, mesmo com um único item, e o item escolhido substitui a palavra inteira.
+
 **Confirmação:** `Tab`/`Enter` confirmam. Os caracteres `.` `,` `(` `)` `;` `=` também confirmam, mas só quando faz sentido para o tipo do item. Por exemplo, `.` confirma uma tabela ou um alias, nunca uma palavra‑chave. Em posições onde você provavelmente digita um nome novo (alias, nome de coluna), nada fica pré‑selecionado com força.
 
 **Snippets:** digite o atalho e confirme. Alguns exemplos:
